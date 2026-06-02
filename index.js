@@ -1,5 +1,4 @@
 import express from 'express';
-import { distributeToVisitNJ } from './handlers/visitnj.js';
 import { distributeToNJWines } from './handlers/newjerseywines.js';
 import { distributeToLocalWine } from './handlers/localwineevents.js';
 
@@ -7,8 +6,6 @@ const app  = express();
 const PORT = process.env.PORT || 3000;
 
 const SHARED_SECRET  = process.env.SHARED_SECRET;
-const VISITNJ_USER   = process.env.VISITNJ_USERNAME;
-const VISITNJ_PASS   = process.env.VISITNJ_PASSWORD;
 const NJWINES_USER   = process.env.NJWINES_USERNAME;
 const NJWINES_PASS   = process.env.NJWINES_PASSWORD;
 const LOCALWINE_USER = process.env.LOCALWINE_USERNAME;
@@ -58,10 +55,6 @@ async function dispatchOne(destination, event) {
 
   try {
     switch (destination) {
-      case 'visitnj':
-        await distributeToVisitNJ(event, { username: VISITNJ_USER, password: VISITNJ_PASS });
-        return { ...base, status: 'success' };
-
       case 'njwines':
         await distributeToNJWines(event, { username: NJWINES_USER, password: NJWINES_PASS });
         return { ...base, status: 'success' };
