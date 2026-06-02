@@ -2,6 +2,7 @@
   "name": "event-distributor-service",
   "version": "1.0.0",
   "description": "Companion service for the Event Distributor WordPress plugin. Fills web forms on distribution targets using Puppeteer.",
+  "type": "module",
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
