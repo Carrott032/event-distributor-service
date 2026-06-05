@@ -71,10 +71,14 @@ export async function distributeToLocalWine(event, { username, password }) {
 
     // Step 4 — Submit main form.
     console.log('[localwine] Step 4: Submitting main form');
-    await page.waitForSelector('button.btn-md', { visible: true });
     await Promise.all([
       page.waitForNavigation({ waitUntil: 'networkidle2', timeout: 15000 }).catch(() => null),
-      page.click('button.btn-md'),
+      page.evaluate(() => {
+        const buttons = Array.from(document.querySelectorAll('button'));
+        const next = buttons.find(b => b.textContent.includes('Next Step'));
+        if (next) next.click();
+        else console.error('Next Step button not found');
+      }),
     ]);
     console.log('[localwine] Step 4: URL after submit:', page.url());
     // Log any validation errors visible on the page.
