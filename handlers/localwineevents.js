@@ -33,25 +33,35 @@ export async function distributeToLocalWine(event, { username, password }) {
     await page.type('input[name="end_time[]"]', formatTime(event.end));
     console.log('[localwine] Step 3: Filling venue fields');
     if (event.venue) {
-      await page.type('#venue', event.venue);
+      await page.waitForSelector('#venue', { visible: true });
+      await page.type('#venue', event.venue, { delay: 50 });
+      // Dismiss any autocomplete dropdown that may appear.
+      await page.keyboard.press('Escape');
     }
     if (event.address) {
-      await page.type('#venue_address', event.address);
+      await page.waitForSelector('#venue_address', { visible: true });
+      await page.type('#venue_address', event.address, { delay: 50 });
+      await page.keyboard.press('Escape');
     }
     if (event.city) {
-      await page.type('#venue_city', event.city);
+      await page.waitForSelector('#venue_city', { visible: true });
+      await page.type('#venue_city', event.city, { delay: 50 });
     }
     if (event.state) {
-      await page.type('#venue_administrative', event.state);
+      await page.waitForSelector('#venue_administrative', { visible: true });
+      await page.type('#venue_administrative', event.state, { delay: 50 });
     }
     if (event.zip) {
-      await page.type('#venue_postal_code', event.zip);
+      await page.waitForSelector('#venue_postal_code', { visible: true });
+      await page.type('#venue_postal_code', event.zip, { delay: 50 });
     }
     if (event.phone) {
-      await page.type('#phone', event.phone);
+      await page.waitForSelector('#phone', { visible: true });
+      await page.type('#phone', event.phone, { delay: 50 });
     }
     if (event.url) {
-      await page.type('#url', event.url);
+      await page.waitForSelector('#url', { visible: true });
+      await page.type('#url', event.url, { delay: 50 });
     }
     console.log('[localwine] Step 3: Filling price');
     await page.select('#free', event.is_free ? 'Free' : '');
