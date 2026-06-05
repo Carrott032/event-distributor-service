@@ -46,10 +46,14 @@ export async function distributeToNJWines(event, { username, password }) {
     await page.waitForNavigation({ waitUntil: 'networkidle2' });
 
     // Step 5 — Detect success or failure.
-    const errorEl = await page.$('.error-message, .alert-danger').catch(() => null); // TODO: confirm error selector
-    if (errorEl) {
-      const msg = await errorEl.evaluate(el => el.textContent);
-      throw new Error(`NJ Wines form error: ${msg.trim()}`);
+    const successEl = await page.$('.tribe-community-notice-success').catch(() => null);
+    if (!successEl) {
+      const errorEl = await page.$('.tribe-community-notice-error').catch(() => null);
+      if (errorEl) {
+        const msg = await errorEl.evaluate(el => el.textContent);
+        throw new Error(`NJ Wines form error: ${msg.trim()}`);
+      }
+      throw new Error('NJ Wines: submission may have failed — success message not found.');
     }
   } finally {
     await browser.close();

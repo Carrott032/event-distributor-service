@@ -9,6 +9,7 @@ export async function distributeToLocalWine(event, { username, password }) {
 
   try {
     // Step 1 — Log in.
+    console.log('[localwine] Step 1: Logging in');
     await page.goto(LOGIN_URL, { waitUntil: 'networkidle2' });
     await page.type('#email', username);
     await page.type('#password', password);
@@ -16,61 +17,73 @@ export async function distributeToLocalWine(event, { username, password }) {
     await page.waitForNavigation({ waitUntil: 'networkidle2' });
 
     // Step 2 — Navigate to the event submission form.
+    console.log('[localwine] Step 2: Navigating to submission form');
     await page.goto(SUBMIT_URL, { waitUntil: 'networkidle2' });
 
     // Step 3 — Fill the form.
+    console.log('[localwine] Step 3: Filling title');
     await page.type('#title', event.title);
+    console.log('[localwine] Step 3: Filling description');
     await page.click('.ql-editor');
     await page.keyboard.type(stripHtml(event.description));
+    console.log('[localwine] Step 3: Filling dates');
     await page.type('input[name="start[]"]', formatDate(event.start));
     await page.type('input[name="end[]"]', formatDate(event.end));
     await page.type('input[name="start_time[]"]', formatTime(event.start));
     await page.type('input[name="end_time[]"]', formatTime(event.end));
-
+    console.log('[localwine] Step 3: Filling venue fields');
     if (event.venue) {
-      await page.type('#venue', event.venue);          
+      await page.type('#venue', event.venue);
     }
     if (event.address) {
-      await page.type('#venue_address', event.address); 
+      await page.type('#venue_address', event.address);
     }
     if (event.city) {
-      await page.type('#venue_city', event.city);            
+      await page.type('#venue_city', event.city);
     }
     if (event.state) {
       await page.type('#venue_administrative', event.state);
     }
     if (event.zip) {
-      await page.type('#venue_postal_code', event.zip);               
+      await page.type('#venue_postal_code', event.zip);
     }
     if (event.phone) {
       await page.type('#phone', event.phone);
     }
     if (event.url) {
-      await page.type('#url', event.url);              
+      await page.type('#url', event.url);
     }
-
+    console.log('[localwine] Step 3: Filling price');
     await page.select('#free', event.is_free ? 'Free' : '');
     if (!event.is_free && event.price) {
       await page.type('#price', event.price);
     }
 
     // Step 4 — Submit main form.
+    console.log('[localwine] Step 4: Submitting main form');
     await page.click('button.btn-md');
     await page.waitForNavigation({ waitUntil: 'networkidle2' });
 
-    // Step 5 — Add-ons page. Click the same button every time.
+    // Step 5 — Add-ons page.
+    console.log('[localwine] Step 5: Add-ons page');
     await page.click('#exposure-form button.btn-primary');
     await page.waitForNavigation({ waitUntil: 'networkidle2' });
 
-    // Step 6 — Registration/ticketing page. Expand the dropdown then click "No Thanks".
+    // Step 6 — Registration/ticketing page.
+    console.log('[localwine] Step 6: Ticketing page');
     await page.click('a[href="#collapsePitch"]');
     await page.waitForSelector('#collapsePitch.show', { timeout: 3000 });
     await page.click('#collapsePitch a.btn-muted');
     await page.waitForNavigation({ waitUntil: 'networkidle2' });
 
     // Step 7 — Detect success or failure.
-    const successEl = await page.$('.success-message, .alert-success').catch(() => null); // TODO: confirm success selector
-    if (!successEl) {
+    const successEl = await page.$('h3.mb-3').catch(() => null);
+    if (successEl) {
+      const text = await successEl.evaluate(el => el.textContent);
+      if (!text.includes('Your listing has been submitted')) {
+        throw new Error(`LocalWineEvents: unexpected page after submission — ${text.trim()}`);
+      }
+    } else {
       const errorEl = await page.$('.error-message, .alert-danger').catch(() => null);
       if (errorEl) {
         const msg = await errorEl.evaluate(el => el.textContent);
