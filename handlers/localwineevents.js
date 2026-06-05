@@ -76,6 +76,7 @@ export async function distributeToLocalWine(event, { username, password }) {
 
     // Step 5 — Add-ons page.
     console.log('[localwine] Step 5: Add-ons page');
+    await page.waitForSelector('#exposure-form button.btn-primary', { visible: true, timeout: 10000 });
     await page.click('#exposure-form button.btn-primary');
     await page.waitForNavigation({ waitUntil: 'networkidle2' });
 
