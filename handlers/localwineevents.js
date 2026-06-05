@@ -38,10 +38,16 @@ export async function distributeToLocalWine(event, { username, password }) {
       // Dismiss any autocomplete dropdown that may appear.
       await page.keyboard.press('Escape');
     }
+    console.log('[localwine] Step 3: Address value:', event.address);
     if (event.address) {
       await page.waitForSelector('#venue_address', { visible: true });
-      await page.type('#venue_address', event.address, { delay: 50 });
-      await page.keyboard.press('Escape');
+      await page.$eval('#venue_address', (el, val) => {
+        el.value = val;
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+      }, event.address);
+    } else {
+      console.log('[localwine] Step 3: WARNING — address is empty, form will fail validation');
     }
     if (event.city) {
       await page.waitForSelector('#venue_city', { visible: true });
