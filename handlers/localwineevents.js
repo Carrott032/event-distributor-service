@@ -71,8 +71,20 @@ export async function distributeToLocalWine(event, { username, password }) {
 
     // Step 4 — Submit main form.
     console.log('[localwine] Step 4: Submitting main form');
-    await page.click('button.btn-md');
-    await page.waitForNavigation({ waitUntil: 'networkidle2' });
+    await page.waitForSelector('button.btn-md', { visible: true });
+    await Promise.all([
+      page.waitForNavigation({ waitUntil: 'networkidle2', timeout: 15000 }).catch(() => null),
+      page.click('button.btn-md'),
+    ]);
+    console.log('[localwine] Step 4: URL after submit:', page.url());
+    // Log any validation errors visible on the page.
+    const validationErrors = await page.evaluate(() => {
+      const errors = Array.from(document.querySelectorAll('.invalid-feedback, .alert-danger, .error'));
+      return errors.map(el => el.textContent.trim()).filter(t => t.length > 0);
+    });
+    if (validationErrors.length > 0) {
+      console.log('[localwine] Step 4: Validation errors:', validationErrors);
+    }
 
     // Step 5 — Add-ons page.
     console.log('[localwine] Step 5: Current URL after form submit:', page.url());
