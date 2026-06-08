@@ -105,21 +105,14 @@ export async function distributeToLocalWine(event, { username, password }) {
     await page.click('#exposure-form button.btn-primary');
     await page.waitForNavigation({ waitUntil: 'networkidle2' });
 
-    // Step 6 — Registration/ticketing page.
+    // Step 6 — Ticketing/upgrade page: click the collapse toggle to reveal "No Thanks",
+    // then click it. waitForSelector ensures the page has rendered before we act.
     console.log('[localwine] Step 6: Ticketing page URL:', page.url());
-    const collapseTrigger = await page.$('a[href="#collapsePitch"]').catch(() => null);
-    if (collapseTrigger) {
-      await page.click('a[href="#collapsePitch"]');
-      await page.waitForSelector('#collapsePitch.show', { timeout: 3000 });
-      await page.click('#collapsePitch a.btn-muted');
-      await page.waitForNavigation({ waitUntil: 'networkidle2' });
-    } else {
-      // Page structure differs — log all links to find the right selector.
-      const links = await page.evaluate(() =>
-        Array.from(document.querySelectorAll('a')).map(a => ({ text: a.textContent.trim(), href: a.getAttribute('href') }))
-      );
-      console.log('[localwine] Step 6: Links on page:', JSON.stringify(links));
-    }
+    await page.waitForSelector('a[href="#collapsePitch"]', { visible: true, timeout: 10000 });
+    await page.click('a[href="#collapsePitch"]');
+    await page.waitForSelector('#collapsePitch.show', { timeout: 5000 });
+    await page.click('#collapsePitch a.btn-muted');
+    await page.waitForNavigation({ waitUntil: 'networkidle2' });
 
     // Step 7 — Detect success or failure.
     const successEl = await page.$('h3.mb-3').catch(() => null);
