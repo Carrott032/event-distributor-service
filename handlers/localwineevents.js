@@ -72,7 +72,9 @@ export async function distributeToLocalWine(event, { username, password }) {
     console.log('[localwine] Step 3: Filling price');
     await page.select('#free', event.is_free ? 'Free' : '');
     if (!event.is_free && event.price) {
-      await page.type('#price', event.price);
+      // Wait for the price field to become visible after selecting "not free".
+      await page.waitForSelector('#free-dependent #price', { visible: true, timeout: 5000 });
+      await page.type('#free-dependent #price', event.price);
     }
 
     // Step 4 — Submit main form.
