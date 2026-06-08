@@ -104,11 +104,20 @@ export async function distributeToLocalWine(event, { username, password }) {
     await page.waitForNavigation({ waitUntil: 'networkidle2' });
 
     // Step 6 — Registration/ticketing page.
-    console.log('[localwine] Step 6: Ticketing page');
-    await page.click('a[href="#collapsePitch"]');
-    await page.waitForSelector('#collapsePitch.show', { timeout: 3000 });
-    await page.click('#collapsePitch a.btn-muted');
-    await page.waitForNavigation({ waitUntil: 'networkidle2' });
+    console.log('[localwine] Step 6: Ticketing page URL:', page.url());
+    const collapseTrigger = await page.$('a[href="#collapsePitch"]').catch(() => null);
+    if (collapseTrigger) {
+      await page.click('a[href="#collapsePitch"]');
+      await page.waitForSelector('#collapsePitch.show', { timeout: 3000 });
+      await page.click('#collapsePitch a.btn-muted');
+      await page.waitForNavigation({ waitUntil: 'networkidle2' });
+    } else {
+      // Page structure differs — log all links to find the right selector.
+      const links = await page.evaluate(() =>
+        Array.from(document.querySelectorAll('a')).map(a => ({ text: a.textContent.trim(), href: a.getAttribute('href') }))
+      );
+      console.log('[localwine] Step 6: Links on page:', JSON.stringify(links));
+    }
 
     // Step 7 — Detect success or failure.
     const successEl = await page.$('h3.mb-3').catch(() => null);
