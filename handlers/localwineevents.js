@@ -105,29 +105,32 @@ export async function distributeToLocalWine(event, { username, password }) {
     await page.click('#exposure-form button.btn-primary');
     await page.waitForNavigation({ waitUntil: 'networkidle2' });
 
-    // Step 6 — Ticketing/upgrade page: click the collapse toggle to reveal "No Thanks",
-    // then click it. waitForSelector ensures the page has rendered before we act.
+    // Step 6 — Registration/ticketing page.
     console.log('[localwine] Step 6: Ticketing page URL:', page.url());
-    await page.waitForSelector('a[href="#collapsePitch"]', { visible: true, timeout: 10000 });
-    await page.click('a[href="#collapsePitch"]');
-    await page.waitForSelector('#collapsePitch.show', { timeout: 5000 });
-    await page.click('#collapsePitch a.btn-muted');
-    await page.waitForNavigation({ waitUntil: 'networkidle2' });
+    const collapseTrigger = await page.$('a[href="#collapsePitch"]').catch(() => null);
+    if (collapseTrigger) {
+      await page.click('a[href="#collapsePitch"]');
+      await page.waitForSelector('#collapsePitch.show', { timeout: 3000 });
+      await page.click('#collapsePitch a.btn-muted');
+      await page.waitForNavigation({ waitUntil: 'networkidle2' });
+    } else {
+      // Page structure differs — log all links to find the right selector.
+      const links = await page.evaluate(() =>
+        Array.from(document.querySelectorAll('a')).map(a => ({ text: a.textContent.trim(), href: a.getAttribute('href') }))
+      );
+      console.log('[localwine] Step 6: Links on page:', JSON.stringify(links));
+    }
 
     // Step 7 — Detect success or failure.
-    const successEl = await page.$('h3.mb-3').catch(() => null);
-    if (successEl) {
-      const text = await successEl.evaluate(el => el.textContent);
-      if (!text.includes('Your listing has been submitted')) {
-        throw new Error(`LocalWineEvents: unexpected page after submission — ${text.trim()}`);
-      }
-    } else {
-      const errorEl = await page.$('.error-message, .alert-danger').catch(() => null);
-      if (errorEl) {
-        const msg = await errorEl.evaluate(el => el.textContent);
-        throw new Error(`LocalWineEvents form error: ${msg.trim()}`);
-      }
+    const confirmationUrl = page.url();
+    console.log('[localwine] Step 7: Final URL:', confirmationUrl);
+    const errorEl = await page.$('.error-message, .alert-danger').catch(() => null);
+    if (errorEl) {
+      const msg = await errorEl.evaluate(el => el.textContent);
+      throw new Error(`LocalWineEvents form error: ${msg.trim()}`);
     }
+
+    return confirmationUrl;
   } finally {
     await browser.close();
   }

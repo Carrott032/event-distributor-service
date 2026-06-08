@@ -55,6 +55,8 @@ export async function distributeToNJWines(event, { username, password }) {
       }
       throw new Error('NJ Wines: submission may have failed — success message not found.');
     }
+
+    return page.url();
   } finally {
     await browser.close();
   }
