@@ -147,7 +147,17 @@ function launchOptions() {
 }
 
 function stripHtml(html) {
-  return html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  return html
+    .replace(/&lt;[^&]*?&gt;/g, ' ')  // remove encoded HTML tags e.g. &lt;div ...&gt;
+    .replace(/<[^>]+>/g, ' ')           // remove real HTML tags
+    .replace(/&amp;/g, '&')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#\d+;/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 function formatDate(datetime) {
