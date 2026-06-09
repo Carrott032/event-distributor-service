@@ -10,15 +10,18 @@ export async function distributeToLocalWine(event, { username, password }) {
   try {
     // Step 1 — Log in.
     console.log('[localwine] Step 1: Logging in');
-    await page.goto(LOGIN_URL, { waitUntil: 'networkidle2' });
+    await page.goto(LOGIN_URL, { waitUntil: 'load' });
+    await page.waitForSelector('#email', { visible: true });
     await page.type('#email', username);
     await page.type('#password', password);
-    await page.click('button.btn-primary');
-    await page.waitForNavigation({ waitUntil: 'networkidle2' });
+    await Promise.all([
+      page.waitForNavigation({ waitUntil: 'load', timeout: 30000 }),
+      page.click('button.btn-primary'),
+    ]);
 
     // Step 2 — Navigate to the event submission form.
     console.log('[localwine] Step 2: Navigating to submission form');
-    await page.goto(SUBMIT_URL, { waitUntil: 'networkidle2' });
+    await page.goto(SUBMIT_URL, { waitUntil: 'load' });
 
     // Step 3 — Fill the form.
     console.log('[localwine] Step 3: Filling title');
@@ -102,8 +105,10 @@ export async function distributeToLocalWine(event, { username, password }) {
     console.log('[localwine] Step 5: Current URL after form submit:', page.url());
     console.log('[localwine] Step 5: Page title:', await page.title());
     await page.waitForSelector('#exposure-form button.btn-primary', { visible: true, timeout: 10000 });
-    await page.click('#exposure-form button.btn-primary');
-    await page.waitForNavigation({ waitUntil: 'networkidle2' });
+    await Promise.all([
+      page.waitForNavigation({ waitUntil: 'load', timeout: 15000 }),
+      page.click('#exposure-form button.btn-primary'),
+    ]);
 
     // Step 6 — Ticketing/upgrade page: click the collapse toggle to reveal "No Thanks",
     // then click it. Log page HTML first to diagnose rendering issues.
