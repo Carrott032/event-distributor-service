@@ -10,15 +10,22 @@ export async function distributeToNJWines(event, { username, password }) {
   try {
     // Step 1 — Log in (skip if the form is public and login is not required).
     if (username && password) {
-      await page.goto(LOGIN_URL, { waitUntil: 'networkidle2' });
-      await page.type('#user_login', username); 
+      await page.goto(LOGIN_URL, { waitUntil: 'load' });
+      console.log('[njwines] Step 1: Login page URL:', page.url());
+      await page.waitForSelector('#user_login', { visible: true });
+      await page.type('#user_login', username);
       await page.type('#user_pass', password);
-      await page.click('#wp-submit');
-      await page.waitForNavigation({ waitUntil: 'networkidle2' });
+      await Promise.all([
+        page.waitForNavigation({ waitUntil: 'load', timeout: 30000 }),
+        page.click('#wp-submit'),
+      ]);
+      console.log('[njwines] Step 1: Post-login URL:', page.url());
     }
 
     // Step 2 — Navigate to the event submission form.
-    await page.goto(SUBMIT_URL, { waitUntil: 'networkidle2' });
+    await page.goto(SUBMIT_URL, { waitUntil: 'load' });
+    console.log('[njwines] Step 2: URL after nav:', page.url());
+    console.log('[njwines] Step 2: Page title:', await page.title());
 
     // Step 3 — Fill the form.
     await page.type('#post_title', event.title);
