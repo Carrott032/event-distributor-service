@@ -101,13 +101,18 @@ export async function distributeToLocalWine(event, { username, password }) {
       console.log('[localwine] Step 4: Validation errors:', validationErrors);
     }
 
-    // Step 5 — Add-ons page.
+    // Step 5 — Exposure page: click "Basic Listing" (free) — the SELECT button without a price.
     console.log('[localwine] Step 5: Current URL after form submit:', page.url());
     console.log('[localwine] Step 5: Page title:', await page.title());
-    await page.waitForSelector('#exposure-form button.btn-primary', { visible: true, timeout: 10000 });
+    await page.waitForSelector('#exposure-form button', { visible: true, timeout: 10000 });
     await Promise.all([
       page.waitForNavigation({ waitUntil: 'load', timeout: 15000 }),
-      page.click('#exposure-form button.btn-primary'),
+      page.evaluate(() => {
+        const buttons = Array.from(document.querySelectorAll('#exposure-form button'));
+        const basic = buttons.find(b => b.textContent.trim() === 'SELECT');
+        if (basic) basic.click();
+        else throw new Error('Basic Listing SELECT button not found on exposure page');
+      }),
     ]);
 
     // Step 6 — Ticketing/upgrade page: click the collapse toggle to reveal "No Thanks",
