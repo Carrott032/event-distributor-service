@@ -1,4 +1,6 @@
-import puppeteer from 'puppeteer';
+import puppeteer from 'puppeteer-extra';
+import StealthPlugin from 'puppeteer-extra-plugin-stealth';
+puppeteer.use(StealthPlugin());
 
 const LOGIN_URL  = 'https://www.newjerseywines.com/wp-login.php';
 const SUBMIT_URL = 'https://www.newjerseywines.com/events/community/add/';
