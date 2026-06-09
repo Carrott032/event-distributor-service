@@ -108,10 +108,9 @@ export async function distributeToLocalWine(event, { username, password }) {
     await Promise.all([
       page.waitForNavigation({ waitUntil: 'load', timeout: 15000 }),
       page.evaluate(() => {
-        const buttons = Array.from(document.querySelectorAll('#exposure-form button'));
-        const basic = buttons.find(b => b.textContent.trim() === 'SELECT');
-        if (basic) basic.click();
-        else throw new Error('Basic Listing SELECT button not found on exposure page');
+        const slug = document.querySelector('input[name="exposure_slug"][value="basic"]');
+        if (!slug) throw new Error('Basic Listing SELECT button not found on exposure page');
+        slug.closest('form').querySelector('button').click();
       }),
     ]);
 
