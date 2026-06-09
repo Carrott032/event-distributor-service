@@ -1,6 +1,6 @@
 import puppeteer from 'puppeteer';
 
-const LOGIN_URL  = 'https://www.newjerseywines.com/events/community/list';
+const LOGIN_URL  = 'https://www.newjerseywines.com/wp-login.php';
 const SUBMIT_URL = 'https://www.newjerseywines.com/events/community/add/';
 
 export async function distributeToNJWines(event, { username, password }) {
