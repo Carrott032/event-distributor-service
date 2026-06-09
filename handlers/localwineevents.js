@@ -114,20 +114,15 @@ export async function distributeToLocalWine(event, { username, password }) {
       }),
     ]);
 
-    // Step 6 — Ticketing/upgrade page: click the collapse toggle to reveal "No Thanks",
-    // then click it. Log page HTML first to diagnose rendering issues.
+    // Step 6 — Ticketing page: expand "No thanks" collapse and click "No Thanks".
     console.log('[localwine] Step 6: Ticketing page URL:', page.url());
-    const step6Info = await page.evaluate(() => ({
-      hasPitch: !!document.querySelector('a[href="#collapsePitch"]'),
-      bodyText: document.body ? document.body.innerText.substring(0, 1500) : '(no body)',
-    }));
-    console.log('[localwine] Step 6: Has #collapsePitch:', step6Info.hasPitch);
-    console.log('[localwine] Step 6: Body text:', step6Info.bodyText);
     await page.waitForSelector('a[href="#collapsePitch"]', { visible: true, timeout: 20000 });
     await page.click('a[href="#collapsePitch"]');
     await page.waitForSelector('#collapsePitch.show', { timeout: 5000 });
-    await page.click('#collapsePitch a.btn-muted');
-    await page.waitForNavigation({ waitUntil: 'networkidle2' });
+    await Promise.all([
+      page.waitForNavigation({ waitUntil: 'load', timeout: 30000 }),
+      page.click('#collapsePitch a.btn-muted'),
+    ]);
 
     // Step 7 — Detect success or failure.
     const confirmationUrl = page.url();
