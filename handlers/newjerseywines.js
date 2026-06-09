@@ -17,11 +17,19 @@ export async function distributeToNJWines(event, { username, password }) {
       await page.waitForSelector('#user_login', { visible: true });
       await page.type('#user_login', username);
       await page.type('#user_pass', password);
-      await Promise.all([
+      await page.click('#wp-submit');
+      // Wait for either a successful redirect or a login error message.
+      await Promise.race([
         page.waitForNavigation({ waitUntil: 'load', timeout: 30000 }),
-        page.click('#wp-submit'),
-      ]);
-      console.log('[njwines] Step 1: Post-login URL:', page.url());
+        page.waitForSelector('#login_error', { timeout: 30000 }),
+      ]).catch(() => null);
+      const postLoginUrl = page.url();
+      console.log('[njwines] Step 1: Post-login URL:', postLoginUrl);
+      if (postLoginUrl.includes('wp-login.php')) {
+        const errEl = await page.$('#login_error').catch(() => null);
+        const errMsg = errEl ? await errEl.evaluate(el => el.textContent.trim()) : 'unknown — possibly Cloudflare challenge';
+        throw new Error(`NJ Wines login failed: ${errMsg}`);
+      }
     }
 
     // Step 2 — Navigate to the event submission form.
