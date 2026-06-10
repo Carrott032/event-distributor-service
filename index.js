@@ -6,8 +6,7 @@ const app  = express();
 const PORT = process.env.PORT || 3000;
 
 const SHARED_SECRET  = process.env.SHARED_SECRET;
-const NJWINES_USER   = process.env.NJWINES_USERNAME;
-const NJWINES_PASS   = process.env.NJWINES_PASSWORD;
+const NJWINES_COOKIES   = JSON.parse(process.env.NJWINES_COOKIES || '[]');
 const LOCALWINE_USER = process.env.LOCALWINE_USERNAME;
 const LOCALWINE_PASS = process.env.LOCALWINE_PASSWORD;
 
@@ -55,13 +54,14 @@ async function dispatchOne(destination, event) {
 
   try {
     switch (destination) {
-      case 'njwines':
-        await distributeToNJWines(event, { username: NJWINES_USER, password: NJWINES_PASS });
-        return { ...base, status: 'success' };
-
-      case 'localwine':
-        await distributeToLocalWine(event, { username: LOCALWINE_USER, password: LOCALWINE_PASS });
-        return { ...base, status: 'success' };
+      case 'njwines': {
+        const url = await distributeToNJWines(event, { cookies: NJWINES_COOKIES });
+        return { ...base, status: 'success', detail: url || '' };
+      }
+      case 'localwine': {
+        const url = await distributeToLocalWine(event, { username: LOCALWINE_USER, password: LOCALWINE_PASS });
+        return { ...base, status: 'success', detail: url || '' };
+      }
 
       default:
         return { ...base, status: 'error', detail: `Unknown destination: ${destination}` };

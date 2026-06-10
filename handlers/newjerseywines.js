@@ -5,34 +5,15 @@ puppeteer.use(StealthPlugin());
 const LOGIN_URL  = 'https://www.newjerseywines.com/wp-login.php';
 const SUBMIT_URL = 'https://www.newjerseywines.com/events/community/add/';
 
-export async function distributeToNJWines(event, { username, password }) {
+export async function distributeToNJWines(event, { cookies }) {
   const browser = await puppeteer.launch(launchOptions());
   const page    = await browser.newPage();
 
   try {
-    // Step 1 — Log in (skip if the form is public and login is not required).
-    if (username && password) {
-      await page.goto(LOGIN_URL, { waitUntil: 'load' });
-      console.log('[njwines] Step 1: Login page URL:', page.url());
-      await page.waitForSelector('#user_login', { visible: true });
-      await page.type('#user_login', username);
-      await page.type('#user_pass', password);
-      await page.click('#wp-submit');
-      // Wait for either a successful redirect or a login error message.
-      await Promise.race([
-        page.waitForNavigation({ waitUntil: 'load', timeout: 30000 }),
-        page.waitForSelector('#login_error', { timeout: 30000 }),
-      ]).catch(() => null);
-      const postLoginUrl = page.url();
-      console.log('[njwines] Step 1: Post-login URL:', postLoginUrl);
-      if (postLoginUrl.includes('wp-login.php')) {
-        const errEl = await page.$('#login_error').catch(() => null);
-        const bodyText = await page.evaluate(() => document.body?.innerText?.substring(0, 500) ?? '');
-        console.log('[njwines] Step 1: Page body after login:', bodyText);
-        const errMsg = errEl ? await errEl.evaluate(el => el.textContent.trim()) : 'unknown — possibly Cloudflare challenge';
-        throw new Error(`NJ Wines login failed: ${errMsg}`);
-      }
-    }
+    // Step 1 — Inject session cookies (avoids Cloudflare-protected login form).
+    console.log('[njwines] Step 1: Injecting session cookies');
+    if (!cookies || cookies.length === 0) throw new Error('NJ Wines: no session cookies provided — set NJWINES_COOKIES in Railway');
+    await page.setCookie(...cookies);
 
     // Step 2 — Navigate to the event submission form.
     await page.goto(SUBMIT_URL, { waitUntil: 'load' });
