@@ -21,9 +21,13 @@ export async function distributeToNJWines(event, { cookies }) {
     console.log('[njwines] Step 2: Page title:', await page.title());
 
     // Step 3 — Fill the form.
+    await page.waitForSelector('#post_title', { visible: true });
     await page.type('#post_title', event.title);
-    await page.click('#tinymce');
-    await page.keyboard.type(stripHtml(event.description));
+    // TinyMCE lives in an iframe — set content via its JS API instead of clicking.
+    await page.waitForFunction(() => window.tinyMCE && tinyMCE.activeEditor, { timeout: 10000 });
+    await page.evaluate((text) => {
+      tinyMCE.activeEditor.setContent(text);
+    }, stripHtml(event.description));
     await page.type('#EventStartDate', formatDate(event.start));
     await page.type('#EventStartTime', formatTime(event.start));
     await page.type('#EventEndDate', formatDate(event.end));
