@@ -27,6 +27,8 @@ export async function distributeToNJWines(event, { username, password }) {
       console.log('[njwines] Step 1: Post-login URL:', postLoginUrl);
       if (postLoginUrl.includes('wp-login.php')) {
         const errEl = await page.$('#login_error').catch(() => null);
+        const bodyText = await page.evaluate(() => document.body?.innerText?.substring(0, 500) ?? '');
+        console.log('[njwines] Step 1: Page body after login:', bodyText);
         const errMsg = errEl ? await errEl.evaluate(el => el.textContent.trim()) : 'unknown — possibly Cloudflare challenge';
         throw new Error(`NJ Wines login failed: ${errMsg}`);
       }
