@@ -34,20 +34,28 @@ export async function distributeToNJWines(event, { cookies }) {
       tinyMCE.activeEditor.setContent(text);
       tinyMCE.activeEditor.save();
     }, stripHtml(event.description));
+    // Uncheck "All Day Event" if it is checked.
+    const allDayChecked = await page.$eval('#EventAllDay', el => el.checked).catch(() => false);
+    if (allDayChecked) await page.click('#EventAllDay');
+
     console.log('[njwines] Step 3: Filling dates');
+    // Triple-click each field to select existing value before typing.
+    await page.click('#EventStartDate', { clickCount: 3 });
     await page.type('#EventStartDate', formatDate(event.start));
+    await page.click('#EventStartTime', { clickCount: 3 });
     await page.type('#EventStartTime', formatTime(event.start));
+    await page.click('#EventEndDate', { clickCount: 3 });
     await page.type('#EventEndDate', formatDate(event.end));
+    await page.click('#EventEndTime', { clickCount: 3 });
     await page.type('#EventEndTime', formatTime(event.end));
 
     console.log('[njwines] Step 3: Filling venue');
     if (event.venue) {
-      // Select2 dropdown — must click to open, type to search, then click the result.
       await page.click('#select2-saved_tribe_venue-container');
       await page.waitForSelector('.select2-search__field', { visible: true, timeout: 5000 });
-      await page.type('.select2-search__field', event.venue);
-      await page.waitForSelector('.select2-results__option', { visible: true, timeout: 5000 });
-      await page.click('.select2-results__option');
+      await page.type('.select2-search__field', event.venue, { delay: 100 });
+      await page.waitForSelector('.select2-results__option:not(.select2-results__option--disabled)', { visible: true, timeout: 10000 });
+      await page.click('.select2-results__option:not(.select2-results__option--disabled)');
     }
     console.log('[njwines] Step 3: Filling URL');
     if (event.url) {
