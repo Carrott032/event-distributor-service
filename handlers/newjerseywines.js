@@ -66,25 +66,14 @@ export async function distributeToNJWines(event, { cookies }) {
       unlinkSync(tempPath);
     }
 
-    // Step 4 — Submit.
+    // Step 4 — Submit. The form may redirect or respond via AJAX; handle both.
     console.log('[njwines] Step 4: Submitting');
-    await Promise.all([
+    await page.click('#post');
+    await Promise.race([
       page.waitForNavigation({ waitUntil: 'load', timeout: 30000 }),
-      page.click('#post'),
-    ]).catch(async () => {
-      const url = page.url();
-      const body = await page.evaluate(() => document.body?.innerText?.substring(0, 800) ?? '');
-      // Check for HTML5 validation — find any invalid fields.
-      const invalidFields = await page.evaluate(() =>
-        Array.from(document.querySelectorAll(':invalid')).map(el => ({
-          id: el.id, name: el.name, type: el.type, value: el.value?.substring(0, 50),
-        }))
-      );
-      console.log('[njwines] Step 4: Navigation timeout — URL:', url);
-      console.log('[njwines] Step 4: Invalid fields:', JSON.stringify(invalidFields));
-      console.log('[njwines] Step 4: Page body:', body);
-      throw new Error('NJ Wines: submit navigation timed out');
-    });
+      page.waitForSelector('.tribe-community-notice-success, .tribe-community-notice-error', { timeout: 30000 }),
+    ]).catch(() => null);
+    console.log('[njwines] Step 4: URL after submit:', page.url());
 
     // Step 5 — Detect success or failure.
     console.log('[njwines] Step 5: URL after submit:', page.url());
