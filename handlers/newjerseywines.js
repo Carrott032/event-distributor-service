@@ -34,28 +34,40 @@ export async function distributeToNJWines(event, { cookies }) {
       tinyMCE.activeEditor.setContent(text);
       tinyMCE.activeEditor.save();
     }, stripHtml(event.description));
-    // Uncheck "All Day Event" if it is checked.
-    const allDayChecked = await page.$eval('#EventAllDay', el => el.checked).catch(() => false);
-    if (allDayChecked) await page.click('#EventAllDay');
-
     console.log('[njwines] Step 3: Filling dates');
-    // Triple-click each field to select existing value before typing.
-    await page.click('#EventStartDate', { clickCount: 3 });
-    await page.type('#EventStartDate', formatDate(event.start));
-    await page.click('#EventStartTime', { clickCount: 3 });
-    await page.type('#EventStartTime', formatTime(event.start));
-    await page.click('#EventEndDate', { clickCount: 3 });
-    await page.type('#EventEndDate', formatDate(event.end));
-    await page.click('#EventEndTime', { clickCount: 3 });
-    await page.type('#EventEndTime', formatTime(event.end));
+    // Set date/time values directly to avoid overwriting pre-filled field values.
+    await page.evaluate((sd, st, ed, et) => {
+      const set = (sel, val) => {
+        const el = document.querySelector(sel);
+        if (el) { el.value = val; el.dispatchEvent(new Event('change', { bubbles: true })); }
+      };
+      set('#EventStartDate', sd);
+      set('#EventStartTime', st);
+      set('#EventEndDate', ed);
+      set('#EventEndTime', et);
+      // Uncheck All Day — must do after setting times or it re-checks.
+      const allDay = document.querySelector('#EventAllDay');
+      if (allDay && allDay.checked) {
+        allDay.checked = false;
+        allDay.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    }, formatDate(event.start), formatTime(event.start), formatDate(event.end), formatTime(event.end));
 
     console.log('[njwines] Step 3: Filling venue');
     if (event.venue) {
+      // Search with first word only to maximise Select2 match likelihood.
+      const venueSearch = event.venue.split(' ')[0];
       await page.click('#select2-saved_tribe_venue-container');
       await page.waitForSelector('.select2-search__field', { visible: true, timeout: 5000 });
-      await page.type('.select2-search__field', event.venue, { delay: 100 });
-      await page.waitForSelector('.select2-results__option:not(.select2-results__option--disabled)', { visible: true, timeout: 10000 });
-      await page.click('.select2-results__option:not(.select2-results__option--disabled)');
+      await page.type('.select2-search__field', venueSearch, { delay: 100 });
+      const venueResult = await page.$('.select2-results__option:not(.select2-results__option--disabled)').catch(() => null);
+      if (venueResult) {
+        await page.waitForSelector('.select2-results__option:not(.select2-results__option--disabled)', { visible: true, timeout: 10000 });
+        await page.click('.select2-results__option:not(.select2-results__option--disabled)');
+      } else {
+        console.log('[njwines] Step 3: No venue result found for:', venueSearch);
+        await page.keyboard.press('Escape');
+      }
     }
     console.log('[njwines] Step 3: Filling URL');
     if (event.url) {
