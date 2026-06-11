@@ -55,7 +55,13 @@ export async function distributeToNJWines(event, { cookies }) {
     await Promise.all([
       page.waitForNavigation({ waitUntil: 'load', timeout: 30000 }),
       page.click('#post'),
-    ]);
+    ]).catch(async () => {
+      const url = page.url();
+      const body = await page.evaluate(() => document.body?.innerText?.substring(0, 800) ?? '');
+      console.log('[njwines] Step 4: Navigation timeout — URL:', url);
+      console.log('[njwines] Step 4: Page body:', body);
+      throw new Error('NJ Wines: submit navigation timed out');
+    });
 
     // Step 5 — Detect success or failure.
     const successEl = await page.$('.tribe-community-notice-success').catch(() => null);
