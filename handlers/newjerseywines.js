@@ -9,6 +9,7 @@ const SUBMIT_URL = 'https://www.newjerseywines.com/events/community/add/';
 export async function distributeToNJWines(event, { cookies }) {
   const browser = await puppeteer.launch(launchOptions());
   const page    = await browser.newPage();
+  let imgTempPath = null;
 
   try {
     // Step 1 — Inject session cookies (avoids Cloudflare-protected login form).
@@ -53,17 +54,16 @@ export async function distributeToNJWines(event, { cookies }) {
       await page.type('#EventURL', event.url);
     }
 
-    // Upload featured image.
+    // Upload featured image — keep temp file alive until after form submission.
     if (event.image_url) {
       console.log('[njwines] Step 3: Uploading image');
       const imgResponse = await fetch(event.image_url);
       const buffer = Buffer.from(await imgResponse.arrayBuffer());
       const ext = (event.image_url.split('.').pop().split('?')[0] || 'jpg').toLowerCase();
-      const tempPath = `/tmp/njwines-img-${Date.now()}.${ext}`;
-      writeFileSync(tempPath, buffer);
+      imgTempPath = `/tmp/njwines-img-${Date.now()}.${ext}`;
+      writeFileSync(imgTempPath, buffer);
       const fileInput = await page.$('#event_image');
-      if (fileInput) await fileInput.uploadFile(tempPath);
-      unlinkSync(tempPath);
+      if (fileInput) await fileInput.uploadFile(imgTempPath);
     }
 
     // Step 4 — Submit. The form may redirect or respond via AJAX; handle both.
@@ -95,6 +95,7 @@ export async function distributeToNJWines(event, { cookies }) {
     return page.url();
   } finally {
     await browser.close();
+    if (imgTempPath) unlinkSync(imgTempPath);
   }
 }
 
