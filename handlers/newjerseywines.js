@@ -25,10 +25,12 @@ export async function distributeToNJWines(event, { cookies }) {
     await page.waitForSelector('#post_title', { visible: true });
     await page.type('#post_title', event.title);
     console.log('[njwines] Step 3: Filling description');
-    // TinyMCE lives in an iframe — set content via its JS API instead of clicking.
+    // TinyMCE lives in an iframe — set content via its JS API, then trigger save
+    // so the underlying textarea is synced before form submission.
     await page.waitForFunction(() => window.tinyMCE && tinyMCE.activeEditor, { timeout: 10000 });
     await page.evaluate((text) => {
       tinyMCE.activeEditor.setContent(text);
+      tinyMCE.activeEditor.save();
     }, stripHtml(event.description));
     console.log('[njwines] Step 3: Filling dates');
     await page.type('#EventStartDate', formatDate(event.start));
@@ -64,13 +66,19 @@ export async function distributeToNJWines(event, { cookies }) {
     });
 
     // Step 5 — Detect success or failure.
+    console.log('[njwines] Step 5: URL after submit:', page.url());
     const successEl = await page.$('.tribe-community-notice-success').catch(() => null);
-    if (!successEl) {
+    if (successEl) {
+      const msg = await successEl.evaluate(el => el.textContent.trim());
+      console.log('[njwines] Step 5: Success message:', msg);
+    } else {
       const errorEl = await page.$('.tribe-community-notice-error').catch(() => null);
       if (errorEl) {
         const msg = await errorEl.evaluate(el => el.textContent);
         throw new Error(`NJ Wines form error: ${msg.trim()}`);
       }
+      const bodyText = await page.evaluate(() => document.body?.innerText?.substring(0, 500) ?? '');
+      console.log('[njwines] Step 5: No success element — body:', bodyText);
       throw new Error('NJ Wines: submission may have failed — success message not found.');
     }
 
