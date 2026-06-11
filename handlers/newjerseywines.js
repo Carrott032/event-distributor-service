@@ -66,14 +66,26 @@ export async function distributeToNJWines(event, { cookies }) {
       if (fileInput) await fileInput.uploadFile(imgTempPath);
     }
 
-    // Step 4 — Submit. Scroll button into view first (headless viewport may not reach it).
+    // Step 4 — Submit via JS to bypass any viewport/click issues.
     console.log('[njwines] Step 4: Submitting');
-    await page.$eval('#post', el => el.scrollIntoView());
-    await page.click('#post');
     await Promise.race([
       page.waitForNavigation({ waitUntil: 'load', timeout: 30000 }),
       page.waitForSelector('.tribe-community-notice-success, .tribe-community-notice-error', { timeout: 30000 }),
-    ]).catch(() => null);
+    ].concat([
+      page.evaluate(() => {
+        const btn = document.querySelector('#post');
+        const form = btn?.closest('form');
+        if (form) {
+          // Log form action and field values for debugging.
+          console.log('Form action:', form.action);
+          const data = Object.fromEntries(
+            Array.from(form.elements).filter(e => e.name).map(e => [e.name, e.value?.substring(0, 80)])
+          );
+          console.log('Form data:', JSON.stringify(data));
+          btn.click();
+        }
+      }),
+    ])).catch(() => null);
     console.log('[njwines] Step 4: URL after submit:', page.url());
 
     // Step 5 — Detect success or failure.
