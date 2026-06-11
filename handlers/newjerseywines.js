@@ -1,5 +1,6 @@
 import puppeteer from 'puppeteer-extra';
 import StealthPlugin from 'puppeteer-extra-plugin-stealth';
+import { writeFileSync, unlinkSync } from 'fs';
 puppeteer.use(StealthPlugin());
 
 const LOGIN_URL  = 'https://www.newjerseywines.com/wp-login.php';
@@ -52,6 +53,19 @@ export async function distributeToNJWines(event, { cookies }) {
       await page.type('#EventURL', event.url);
     }
 
+    // Upload featured image.
+    if (event.image_url) {
+      console.log('[njwines] Step 3: Uploading image');
+      const imgResponse = await fetch(event.image_url);
+      const buffer = Buffer.from(await imgResponse.arrayBuffer());
+      const ext = (event.image_url.split('.').pop().split('?')[0] || 'jpg').toLowerCase();
+      const tempPath = `/tmp/njwines-img-${Date.now()}.${ext}`;
+      writeFileSync(tempPath, buffer);
+      const fileInput = await page.$('#event_image');
+      if (fileInput) await fileInput.uploadFile(tempPath);
+      unlinkSync(tempPath);
+    }
+
     // Step 4 — Submit.
     console.log('[njwines] Step 4: Submitting');
     await Promise.all([
@@ -60,7 +74,14 @@ export async function distributeToNJWines(event, { cookies }) {
     ]).catch(async () => {
       const url = page.url();
       const body = await page.evaluate(() => document.body?.innerText?.substring(0, 800) ?? '');
+      // Check for HTML5 validation — find any invalid fields.
+      const invalidFields = await page.evaluate(() =>
+        Array.from(document.querySelectorAll(':invalid')).map(el => ({
+          id: el.id, name: el.name, type: el.type, value: el.value?.substring(0, 50),
+        }))
+      );
       console.log('[njwines] Step 4: Navigation timeout — URL:', url);
+      console.log('[njwines] Step 4: Invalid fields:', JSON.stringify(invalidFields));
       console.log('[njwines] Step 4: Page body:', body);
       throw new Error('NJ Wines: submit navigation timed out');
     });
