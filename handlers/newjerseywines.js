@@ -66,8 +66,9 @@ export async function distributeToNJWines(event, { cookies }) {
       if (fileInput) await fileInput.uploadFile(imgTempPath);
     }
 
-    // Step 4 — Submit. The form may redirect or respond via AJAX; handle both.
+    // Step 4 — Submit. Scroll button into view first (headless viewport may not reach it).
     console.log('[njwines] Step 4: Submitting');
+    await page.$eval('#post', el => el.scrollIntoView());
     await page.click('#post');
     await Promise.race([
       page.waitForNavigation({ waitUntil: 'load', timeout: 30000 }),
