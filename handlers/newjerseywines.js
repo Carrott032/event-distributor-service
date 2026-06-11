@@ -36,21 +36,26 @@ export async function distributeToNJWines(event, { cookies }) {
     await page.type('#EventEndDate', formatDate(event.end));
     await page.type('#EventEndTime', formatTime(event.end));
 
+    console.log('[njwines] Step 3: Filling venue');
     if (event.venue) {
       // Select2 dropdown — must click to open, type to search, then click the result.
       await page.click('#select2-saved_tribe_venue-container');
-      await page.waitForSelector('.select2-search__field', { visible: true });
+      await page.waitForSelector('.select2-search__field', { visible: true, timeout: 5000 });
       await page.type('.select2-search__field', event.venue);
-      await page.waitForSelector('.select2-results__option', { visible: true });
+      await page.waitForSelector('.select2-results__option', { visible: true, timeout: 5000 });
       await page.click('.select2-results__option');
     }
+    console.log('[njwines] Step 3: Filling URL');
     if (event.url) {
-      await page.type('#EventURL', event.url);   
+      await page.type('#EventURL', event.url);
     }
 
     // Step 4 — Submit.
-    await page.click('#post');
-    await page.waitForNavigation({ waitUntil: 'networkidle2' });
+    console.log('[njwines] Step 4: Submitting');
+    await Promise.all([
+      page.waitForNavigation({ waitUntil: 'load', timeout: 30000 }),
+      page.click('#post'),
+    ]);
 
     // Step 5 — Detect success or failure.
     const successEl = await page.$('.tribe-community-notice-success').catch(() => null);
