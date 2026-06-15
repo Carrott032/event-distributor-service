@@ -54,9 +54,9 @@ export async function distributeToNJWines(event, { cookies }) {
     }, formatDate(event.start), formatTime(event.start), formatDate(event.end), formatTime(event.end));
 
     console.log('[njwines] Step 3: Filling venue');
-    await select2Pick(page, '#select2-saved_tribe_venue-container', 'Sharrott');
+    await select2Pick(page, 'saved_tribe_venue', 'Sharrott');
     console.log('[njwines] Step 3: Filling organizer');
-    await select2Pick(page, '#select2-saved_tribe_organizer-container', 'Sharrott');
+    await select2Pick(page, 'saved_tribe_organizer', 'Sharrott');
     console.log('[njwines] Step 3: Filling URL');
     if (event.url) {
       await page.type('#EventURL', event.url);
@@ -128,25 +128,21 @@ function launchOptions() {
   };
 }
 
-async function select2Pick(page, containerId, searchTerm) {
-  // Open dropdown without typing — show the full unfiltered list.
-  await page.evaluate((id) => {
-    document.querySelector(id)?.closest('.select2-selection')?.click();
-  }, containerId);
-  await page.waitForSelector('.select2-results__option', { visible: true, timeout: 8000 });
-  await new Promise(r => setTimeout(r, 500));
-  const options = await page.evaluate(() =>
-    Array.from(document.querySelectorAll('.select2-results__option')).map(o => o.textContent.trim())
-  );
-  console.log('[njwines] select2Pick options:', JSON.stringify(options));
-  const clicked = await page.evaluate((term) => {
-    const options = Array.from(document.querySelectorAll('.select2-results__option'));
-    const match = options.find(o => o.textContent.trim().includes(term));
-    if (match) { match.click(); return true; }
-    return false;
-  }, searchTerm);
-  console.log('[njwines] select2Pick clicked:', clicked);
-  if (!clicked) await page.keyboard.press('Escape');
+async function select2Pick(page, selectName, searchTerm) {
+  // Bypass Select2 UI — set the underlying <select> directly and trigger jQuery change.
+  const result = await page.evaluate((name, term) => {
+    const select = document.querySelector(`select[name="${name}"]`);
+    if (!select) return { error: `select[name="${name}"] not found` };
+    const option = Array.from(select.options).find(o => o.text.includes(term));
+    if (!option) {
+      return { error: `no option matching "${term}"`, options: Array.from(select.options).map(o => o.text) };
+    }
+    select.value = option.value;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    if (window.jQuery) jQuery(select).trigger('change');
+    return { selected: option.text, value: option.value };
+  }, selectName, searchTerm);
+  console.log('[njwines] select2Pick result:', JSON.stringify(result));
 }
 
 function stripHtml(html) {
