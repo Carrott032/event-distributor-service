@@ -54,21 +54,9 @@ export async function distributeToNJWines(event, { cookies }) {
     }, formatDate(event.start), formatTime(event.start), formatDate(event.end), formatTime(event.end));
 
     console.log('[njwines] Step 3: Filling venue');
-    if (event.venue) {
-      // Search with first word only to maximise Select2 match likelihood.
-      const venueSearch = event.venue.split(' ')[0];
-      await page.click('#select2-saved_tribe_venue-container');
-      await page.waitForSelector('.select2-search__field', { visible: true, timeout: 5000 });
-      await page.type('.select2-search__field', venueSearch, { delay: 100 });
-      const venueResult = await page.$('.select2-results__option:not(.select2-results__option--disabled)').catch(() => null);
-      if (venueResult) {
-        await page.waitForSelector('.select2-results__option:not(.select2-results__option--disabled)', { visible: true, timeout: 10000 });
-        await page.click('.select2-results__option:not(.select2-results__option--disabled)');
-      } else {
-        console.log('[njwines] Step 3: No venue result found for:', venueSearch);
-        await page.keyboard.press('Escape');
-      }
-    }
+    await select2Pick(page, '#select2-saved_tribe_venue-container', 'Sharrott');
+    console.log('[njwines] Step 3: Filling organizer');
+    await select2Pick(page, '#select2-saved_tribe_organizer-container', 'Sharrott');
     console.log('[njwines] Step 3: Filling URL');
     if (event.url) {
       await page.type('#EventURL', event.url);
@@ -138,6 +126,19 @@ function launchOptions() {
     headless: 'new',
     args: ['--no-sandbox', '--disable-setuid-sandbox'],
   };
+}
+
+async function select2Pick(page, containerId, searchTerm) {
+  await page.click(containerId);
+  await page.waitForSelector('.select2-search__field', { visible: true, timeout: 5000 });
+  await page.type('.select2-search__field', searchTerm, { delay: 100 });
+  try {
+    await page.waitForSelector('.select2-results__option:not(.select2-results__option--disabled)', { visible: true, timeout: 8000 });
+    await page.click('.select2-results__option:not(.select2-results__option--disabled)');
+  } catch {
+    console.log('[njwines] No Select2 result found for:', searchTerm, '— skipping');
+    await page.keyboard.press('Escape');
+  }
 }
 
 function stripHtml(html) {
