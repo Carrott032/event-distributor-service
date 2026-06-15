@@ -131,11 +131,16 @@ function launchOptions() {
 async function select2Pick(page, containerId, searchTerm) {
   await page.click(containerId);
   await page.waitForSelector('.select2-search__field', { visible: true, timeout: 5000 });
-  await page.type('.select2-search__field', searchTerm, { delay: 100 });
-  try {
-    await page.waitForSelector('.select2-results__option:not(.select2-results__option--disabled)', { visible: true, timeout: 8000 });
-    await page.click('.select2-results__option:not(.select2-results__option--disabled)');
-  } catch {
+  await page.type('.select2-search__field', searchTerm, { delay: 150 });
+  // Wait for AJAX results to load.
+  await new Promise(r => setTimeout(r, 1500));
+  const clicked = await page.evaluate((term) => {
+    const options = Array.from(document.querySelectorAll('.select2-results__option'));
+    const match = options.find(o => o.textContent.includes(term) && !o.classList.contains('select2-results__option--disabled'));
+    if (match) { match.click(); return true; }
+    return false;
+  }, searchTerm);
+  if (!clicked) {
     console.log('[njwines] No Select2 result found for:', searchTerm, '— skipping');
     await page.keyboard.press('Escape');
   }
