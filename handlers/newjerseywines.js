@@ -53,10 +53,15 @@ export async function distributeToNJWines(event, { cookies }) {
       }
     }, formatDate(event.start), formatTime(event.start), formatDate(event.end), formatTime(event.end));
 
-    console.log('[njwines] Step 3: Filling venue');
-    await select2Pick(page, 'saved_tribe_venue', 'Sharrott');
-    console.log('[njwines] Step 3: Filling organizer');
-    await select2Pick(page, 'saved_tribe_organizer', 'Sharrott');
+    console.log('[njwines] Step 3: Filling venue and organizer');
+    await page.evaluate((venueName) => {
+      const set = (sel, val) => {
+        const el = document.querySelector(sel);
+        if (el) { el.value = val; el.dispatchEvent(new Event('input', { bubbles: true })); }
+      };
+      set('input[name="venue[Venue][]"]', venueName);
+      set('input[name="organizer[Organizer][]"]', venueName);
+    }, event.venue || 'Sharrott Winery');
     console.log('[njwines] Step 3: Filling URL');
     if (event.url) {
       await page.type('#EventURL', event.url);
@@ -126,23 +131,6 @@ function launchOptions() {
     headless: 'new',
     args: ['--no-sandbox', '--disable-setuid-sandbox'],
   };
-}
-
-async function select2Pick(page, selectName, searchTerm) {
-  // Bypass Select2 UI — set the underlying <select> directly and trigger jQuery change.
-  const result = await page.evaluate((name, term) => {
-    const select = document.querySelector(`select[name="${name}"]`);
-    if (!select) return { error: `select[name="${name}"] not found` };
-    const option = Array.from(select.options).find(o => o.text.includes(term));
-    if (!option) {
-      return { error: `no option matching "${term}"`, options: Array.from(select.options).map(o => o.text) };
-    }
-    select.value = option.value;
-    select.dispatchEvent(new Event('change', { bubbles: true }));
-    if (window.jQuery) jQuery(select).trigger('change');
-    return { selected: option.text, value: option.value };
-  }, selectName, searchTerm);
-  console.log('[njwines] select2Pick result:', JSON.stringify(result));
 }
 
 function stripHtml(html) {
