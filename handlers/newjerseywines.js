@@ -129,21 +129,19 @@ function launchOptions() {
 }
 
 async function select2Pick(page, containerId, searchTerm) {
-  // Click the parent .select2-selection to reliably open the dropdown.
+  // Open dropdown without typing — show the full unfiltered list.
   await page.evaluate((id) => {
     document.querySelector(id)?.closest('.select2-selection')?.click();
   }, containerId);
-  await page.waitForSelector('.select2-search__field', { visible: true, timeout: 5000 });
-  await page.type('.select2-search__field', searchTerm, { delay: 150 });
-  await new Promise(r => setTimeout(r, 1500));
-  // Log what options are visible before clicking.
+  await page.waitForSelector('.select2-results__option', { visible: true, timeout: 8000 });
+  await new Promise(r => setTimeout(r, 500));
   const options = await page.evaluate(() =>
     Array.from(document.querySelectorAll('.select2-results__option')).map(o => o.textContent.trim())
   );
-  console.log('[njwines] select2Pick options for', searchTerm, ':', JSON.stringify(options));
+  console.log('[njwines] select2Pick options:', JSON.stringify(options));
   const clicked = await page.evaluate((term) => {
     const options = Array.from(document.querySelectorAll('.select2-results__option'));
-    const match = options.find(o => o.textContent.includes(term) && !o.classList.contains('select2-results__option--disabled'));
+    const match = options.find(o => o.textContent.trim().includes(term));
     if (match) { match.click(); return true; }
     return false;
   }, searchTerm);
