@@ -45,14 +45,17 @@ export async function distributeToNJWines(event, { cookies }) {
       set('#EventStartTime', st);
       set('#EventEndDate', ed);
       set('#EventEndTime', et);
-      // Uncheck All Day — must do after setting times or it re-checks.
+      // Remove the hidden EventAllDay="yes" input so it isn't submitted,
+      // then uncheck the visible checkbox to keep the UI consistent.
+      document.querySelectorAll('input[type="hidden"][name="EventAllDay"]').forEach(el => el.remove());
       const allDay = document.querySelector('#EventAllDay');
-      if (allDay && allDay.checked) {
+      if (allDay) {
         allDay.checked = false;
         allDay.dispatchEvent(new Event('change', { bubbles: true }));
       }
     }, formatDate(event.start), formatTime(event.start), formatDate(event.end), formatTime(event.end));
 
+    console.log('[njwines] Step 3: event.venue received:', event.venue);
     console.log('[njwines] Step 3: Filling venue and organizer');
     await page.evaluate((venueName) => {
       const set = (sel, val) => {
