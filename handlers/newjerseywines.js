@@ -59,10 +59,13 @@ export async function distributeToNJWines(event, { cookies }) {
     await page.evaluate(() => {
       const set = (sel, val) => {
         const el = document.querySelector(sel);
-        if (el) { el.value = val; el.dispatchEvent(new Event('input', { bubbles: true })); }
+        if (el) { el.value = val; el.dispatchEvent(new Event('change', { bubbles: true })); }
       };
-      set('input[name="venue[Venue][]"]', 'Sharrott Winery');
-      set('input[name="organizer[Organizer][]"]', 'Sharrott Winery');
+      // Use existing Sharrott Winery venue/organizer IDs — avoids creating duplicates.
+      set('input[name="venue[VenueID][]"]', '22481');
+      set('input[name="venue[Venue][]"]', '');
+      set('input[name="organizer[OrganizerID][]"]', '27360');
+      set('input[name="organizer[Organizer][]"]', '');
     });
     console.log('[njwines] Step 3: Filling URL');
     if (event.url) {
