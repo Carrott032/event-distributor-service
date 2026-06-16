@@ -56,16 +56,35 @@ export async function distributeToNJWines(event, { cookies }) {
     }, formatDate(event.start), formatTime(event.start), formatDate(event.end), formatTime(event.end));
 
     console.log('[njwines] Step 3: Filling venue and organizer');
+    const venueLog = await page.evaluate(() => {
+      const find = (name) => {
+        const el = document.querySelector(`[name="${name}"]`);
+        return el ? `${el.tagName} type=${el.type} value=${el.value}` : 'NOT FOUND';
+      };
+      return {
+        venueID:  find('venue[VenueID][]'),
+        venue:    find('venue[Venue][]'),
+        orgID:    find('organizer[OrganizerID][]'),
+        org:      find('organizer[Organizer][]'),
+        allDay:   find('EventAllDay'),
+      };
+    });
+    console.log('[njwines] Step 3: Field types:', JSON.stringify(venueLog));
     await page.evaluate(() => {
       const set = (sel, val) => {
-        const el = document.querySelector(sel);
+        const el = document.querySelector(`[name="${sel}"]`);
         if (el) { el.value = val; el.dispatchEvent(new Event('change', { bubbles: true })); }
+        else { console.warn('NOT FOUND:', sel); }
       };
       // Use existing Sharrott Winery venue/organizer IDs — avoids creating duplicates.
-      set('input[name="venue[VenueID][]"]', '22481');
-      set('input[name="venue[Venue][]"]', '');
-      set('input[name="organizer[OrganizerID][]"]', '27360');
-      set('input[name="organizer[Organizer][]"]', '');
+      set('venue[VenueID][]', '22481');
+      set('venue[Venue][]', '');
+      set('organizer[OrganizerID][]', '27360');
+      set('organizer[Organizer][]', '');
+      // Remove hidden EventAllDay so it isn't submitted.
+      document.querySelectorAll('input[type="hidden"][name="EventAllDay"]').forEach(el => el.remove());
+      const allDay = document.querySelector('#EventAllDay');
+      if (allDay) { allDay.checked = false; allDay.dispatchEvent(new Event('change', { bubbles: true })); }
     });
     console.log('[njwines] Step 3: Filling URL');
     if (event.url) {
