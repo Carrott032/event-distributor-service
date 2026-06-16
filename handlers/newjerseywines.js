@@ -55,16 +55,15 @@ export async function distributeToNJWines(event, { cookies }) {
       }
     }, formatDate(event.start), formatTime(event.start), formatDate(event.end), formatTime(event.end));
 
-    console.log('[njwines] Step 3: event.venue received:', event.venue);
     console.log('[njwines] Step 3: Filling venue and organizer');
-    await page.evaluate((venueName) => {
+    await page.evaluate(() => {
       const set = (sel, val) => {
         const el = document.querySelector(sel);
         if (el) { el.value = val; el.dispatchEvent(new Event('input', { bubbles: true })); }
       };
-      set('input[name="venue[Venue][]"]', venueName);
-      set('input[name="organizer[Organizer][]"]', venueName);
-    }, event.venue || 'Sharrott Winery');
+      set('input[name="venue[Venue][]"]', 'Sharrott Winery');
+      set('input[name="organizer[Organizer][]"]', 'Sharrott Winery');
+    });
     console.log('[njwines] Step 3: Filling URL');
     if (event.url) {
       await page.type('#EventURL', event.url);
