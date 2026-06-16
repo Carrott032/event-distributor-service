@@ -90,6 +90,14 @@ export async function distributeToNJWines(event, { cookies }) {
     if (event.url) {
       await page.type('#EventURL', event.url);
     }
+    console.log('[njwines] Step 3: Filling cost');
+    await page.evaluate((isFree, price) => {
+      const el = document.querySelector('#EventCost');
+      if (!el) return;
+      if (isFree) { el.value = '0'; }
+      else if (price) { el.value = price; }
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    }, event.is_free, event.price || '');
 
     // Upload featured image — keep temp file alive until after form submission.
     if (event.image_url) {
