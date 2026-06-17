@@ -30,6 +30,8 @@ app.use((req, res, next) => {
  * Body: { events: Event[], destinations: string[] }
  * Each destination string: "visitnj" | "njwines" | "localwine"
  */
+const CONCURRENCY = 2; // Puppeteer sessions to run in parallel per destination.
+
 app.post('/distribute', async (req, res) => {
   const { events, destinations } = req.body;
 
@@ -37,17 +39,42 @@ app.post('/distribute', async (req, res) => {
     return res.status(400).json({ error: 'events and destinations must be arrays' });
   }
 
-  const results = [];
+  // Respond immediately so WordPress does not time out waiting for Puppeteer.
+  res.json({
+    results: events.flatMap(event =>
+      destinations.map(destination => ({
+        event_id:    event.id,
+        event_title: event.title,
+        destination,
+        status:      'initiated',
+        detail:      'Processing in background — check Railway logs for results.',
+      }))
+    ),
+  });
 
+  // Process in background after the response is sent.
+  processInBackground(events, destinations);
+});
+
+async function processInBackground(events, destinations) {
   for (const destination of destinations) {
-    for (const event of events) {
-      const result = await dispatchOne(destination, event);
-      results.push(result);
+    for (let i = 0; i < events.length; i += CONCURRENCY) {
+      const batch = events.slice(i, i + CONCURRENCY);
+      const settled = await Promise.allSettled(
+        batch.map(event => dispatchOne(destination, event))
+      );
+      settled.forEach((r, idx) => {
+        const event = batch[idx];
+        if (r.status === 'fulfilled') {
+          console.log(`[${destination}] ✓ ${event.title}: ${r.value.detail || 'ok'}`);
+        } else {
+          console.error(`[${destination}] ✗ ${event.title}: ${r.reason?.message}`);
+        }
+      });
     }
   }
-
-  return res.json({ results });
-});
+  console.log('[distribute] Background processing complete.');
+}
 
 async function dispatchOne(destination, event) {
   const base = { event_id: event.id, event_title: event.title, destination };
