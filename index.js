@@ -53,7 +53,9 @@ app.post('/distribute', async (req, res) => {
   });
 
   // Process in background after the response is sent.
-  processInBackground(events, destinations);
+  processInBackground(events, destinations).catch(err =>
+    console.error('[distribute] Background processing crashed:', err.message)
+  );
 });
 
 async function processInBackground(events, destinations) {
