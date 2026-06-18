@@ -9,6 +9,7 @@ const SHARED_SECRET  = process.env.SHARED_SECRET;
 const NJWINES_COOKIES   = JSON.parse(process.env.NJWINES_COOKIES || '[]');
 const LOCALWINE_USER = process.env.LOCALWINE_USERNAME;
 const LOCALWINE_PASS = process.env.LOCALWINE_PASSWORD;
+const WP_URL         = (process.env.WP_URL || '').replace(/\/$/, '');
 
 app.use(express.json());
 
@@ -58,9 +59,25 @@ app.post('/distribute', async (req, res) => {
   );
 });
 
+const delay = ms => new Promise(r => setTimeout(r, ms));
+
+async function notifyWordPress(eventId, destination, status, detail) {
+  if (!WP_URL || !SHARED_SECRET) return;
+  try {
+    await fetch(`${WP_URL}/wp-json/ed/v1/callback`, {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json', 'X-ED-Secret': SHARED_SECRET },
+      body:    JSON.stringify({ event_id: eventId, destination, status, detail }),
+    });
+  } catch (e) {
+    console.error('[callback] Failed to notify WordPress:', e.message);
+  }
+}
+
 async function processInBackground(events, destinations) {
   for (const destination of destinations) {
     for (let i = 0; i < events.length; i += CONCURRENCY) {
+      if (i > 0) await delay(3000);
       const batch = events.slice(i, i + CONCURRENCY);
       const settled = await Promise.allSettled(
         batch.map(event => dispatchOne(destination, event))
@@ -69,8 +86,10 @@ async function processInBackground(events, destinations) {
         const event = batch[idx];
         if (r.status === 'fulfilled') {
           console.log(`[${destination}] ✓ ${event.title}: ${r.value.detail || 'ok'}`);
+          notifyWordPress(event.id, destination, 'success', r.value.detail || '');
         } else {
           console.error(`[${destination}] ✗ ${event.title}: ${r.reason?.message}`);
+          notifyWordPress(event.id, destination, 'error', r.reason?.message || '');
         }
       });
     }
