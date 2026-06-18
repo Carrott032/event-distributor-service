@@ -62,15 +62,23 @@ app.post('/distribute', async (req, res) => {
 const delay = ms => new Promise(r => setTimeout(r, ms));
 
 async function notifyWordPress(eventId, destination, status, detail) {
-  if (!WP_URL || !SHARED_SECRET) return;
+  if (!WP_URL || !SHARED_SECRET) {
+    console.log('[callback] Skipped — WP_URL or SHARED_SECRET not set in Railway env');
+    return;
+  }
   try {
-    await fetch(`${WP_URL}/wp-json/ed/v1/callback`, {
+    const res = await fetch(`${WP_URL}/wp-json/ed/v1/callback`, {
       method:  'POST',
       headers: { 'Content-Type': 'application/json', 'X-ED-Secret': SHARED_SECRET },
       body:    JSON.stringify({ event_id: eventId, destination, status, detail }),
     });
+    if (res.ok) {
+      console.log(`[callback] ✓ Updated WordPress event ${eventId} (${destination})`);
+    } else {
+      console.error(`[callback] WordPress returned HTTP ${res.status} for event ${eventId}`);
+    }
   } catch (e) {
-    console.error('[callback] Failed to notify WordPress:', e.message);
+    console.error('[callback] Failed to reach WordPress:', e.message);
   }
 }
 
