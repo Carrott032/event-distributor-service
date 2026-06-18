@@ -127,13 +127,36 @@ export async function distributeToLocalWine(event, { username, password }) {
     // Step 7 — Detect success or failure.
     const confirmationUrl = page.url();
     console.log('[localwine] Step 7: Final URL:', confirmationUrl);
+
+    // Log confirmation page content so we can see what actually happened.
+    const pageText = await page.evaluate(() =>
+      document.body.innerText.replace(/\s+/g, ' ').trim().substring(0, 800)
+    );
+    console.log('[localwine] Step 7: Confirmation page text:', pageText);
+
+    // Look for the actual public listing URL on the confirmation page.
+    const listingUrl = await page.evaluate(() => {
+      const links = Array.from(document.querySelectorAll('a[href]'));
+      const match = links.find(a => /\/(event|listing|events)\/\d+/.test(a.href));
+      return match ? match.href : null;
+    });
+    if (listingUrl) {
+      console.log('[localwine] Step 7: Public listing URL found:', listingUrl);
+    } else {
+      console.log('[localwine] Step 7: No public listing URL on confirmation page — checking all links');
+      const allLinks = await page.evaluate(() =>
+        Array.from(document.querySelectorAll('a[href]')).map(a => a.href).join(', ')
+      );
+      console.log('[localwine] Step 7: All links on page:', allLinks);
+    }
+
     const errorEl = await page.$('.error-message, .alert-danger').catch(() => null);
     if (errorEl) {
       const msg = await errorEl.evaluate(el => el.textContent);
       throw new Error(`LocalWineEvents form error: ${msg.trim()}`);
     }
 
-    return confirmationUrl;
+    return listingUrl || confirmationUrl;
   } finally {
     await browser.close();
   }
