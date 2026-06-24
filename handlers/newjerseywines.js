@@ -24,7 +24,12 @@ export async function distributeToNJWines(event, { cookies }) {
 
     // Step 3 — Fill the form.
     console.log('[njwines] Step 3: Filling title');
-    await page.waitForSelector('#post_title', { visible: true });
+    try {
+      await page.waitForSelector('#post_title', { visible: true, timeout: 10000 });
+    } catch {
+      const bodyText = await page.evaluate(() => document.body?.innerText?.replace(/\s+/g, ' ').trim().substring(0, 400) ?? '');
+      throw new Error(`#post_title not found — cookies may be expired. Page says: ${bodyText}`);
+    }
     await page.type('#post_title', event.title);
     console.log('[njwines] Step 3: Filling description');
     // TinyMCE lives in an iframe — set content via its JS API, then trigger save

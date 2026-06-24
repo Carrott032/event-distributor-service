@@ -92,12 +92,13 @@ async function processInBackground(events, destinations) {
       );
       settled.forEach((r, idx) => {
         const event = batch[idx];
-        if (r.status === 'fulfilled') {
+        if (r.status === 'fulfilled' && r.value?.status !== 'error') {
           console.log(`[${destination}] ✓ ${event.title}: ${r.value.detail || 'ok'}`);
           notifyWordPress(event.id, destination, 'success', r.value.detail || '');
         } else {
-          console.error(`[${destination}] ✗ ${event.title}: ${r.reason?.message}`);
-          notifyWordPress(event.id, destination, 'error', r.reason?.message || '');
+          const detail = r.status === 'rejected' ? r.reason?.message : r.value?.detail;
+          console.error(`[${destination}] ✗ ${event.title}: ${detail}`);
+          notifyWordPress(event.id, destination, 'error', detail || '');
         }
       });
     }
