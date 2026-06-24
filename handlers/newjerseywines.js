@@ -111,15 +111,30 @@ export async function distributeToNJWines(event, { cookies }) {
         const searchInput = await page.$('input.select2-search__field[placeholder="Search from existing categories"]');
         if (!searchInput) throw new Error('category search input not found');
         await searchInput.click();
-        await searchInput.type('Live Music');
-        await page.waitForSelector('.select2-dropdown .select2-results__option', { visible: true, timeout: 5000 });
+        await searchInput.type('Live');
+        // Trigger Select2 search events so it filters results.
         await page.evaluate(() => {
-          const opts = Array.from(document.querySelectorAll('.select2-dropdown .select2-results__option'));
-          const match = opts.find(o => o.textContent.trim() === 'Live Music');
-          if (match) match.click();
-          else throw new Error('Live Music option not found in dropdown results');
+          const el = document.querySelector('input.select2-search__field[placeholder="Search from existing categories"]');
+          if (el) {
+            el.dispatchEvent(new Event('input', { bubbles: true }));
+            el.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, key: 'e' }));
+          }
         });
-        console.log('[njwines] Step 3: Live Music category selected');
+        // Wait for results, then log whatever appeared.
+        await page.waitForSelector('.select2-results__option', { visible: true, timeout: 8000 });
+        await new Promise(r => setTimeout(r, 600));
+        const found = await page.evaluate(() => {
+          const opts = Array.from(document.querySelectorAll('.select2-results__option'));
+          console.log('[njwines] Category options:', opts.map(o => o.textContent.trim()).join(' | '));
+          const match = opts.find(o => /live music/i.test(o.textContent));
+          if (match) { match.click(); return true; }
+          return opts.map(o => o.textContent.trim()).join(' | ');
+        });
+        if (found === true) {
+          console.log('[njwines] Step 3: Live Music category selected');
+        } else {
+          console.warn('[njwines] Step 3: Live Music not found — options were:', found);
+        }
       } catch (e) {
         console.warn('[njwines] Step 3: Could not select category:', e.message);
       }
