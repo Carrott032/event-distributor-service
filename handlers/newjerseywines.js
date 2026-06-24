@@ -108,35 +108,32 @@ export async function distributeToNJWines(event, { cookies }) {
     if (/live music/i.test(event.title)) {
       console.log('[njwines] Step 3: Selecting Live Music category');
       try {
-        const searchInput = await page.$('input.select2-search__field[placeholder="Search from existing categories"]');
-        if (!searchInput) throw new Error('category search input not found');
-        await searchInput.click();
-        await searchInput.type('Live');
-        // Trigger Select2 search events so it filters results.
-        await page.evaluate(() => {
-          const el = document.querySelector('input.select2-search__field[placeholder="Search from existing categories"]');
-          if (el) {
-            el.dispatchEvent(new Event('input', { bubbles: true }));
-            el.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, key: 'e' }));
+        // Try setting the underlying <select> directly — avoids the AJAX search entirely.
+        const result = await page.evaluate(() => {
+          const sel = document.querySelector('select[name="tax_input[tribe_events_cat][]"], #tribe_events_cat');
+          if (!sel) {
+            const names = Array.from(document.querySelectorAll('select')).map(s => s.name || s.id).join(', ');
+            return `select not found — available selects: ${names}`;
           }
+          const opts = Array.from(sel.options);
+          const match = opts.find(o => /live music/i.test(o.text));
+          if (match) {
+            match.selected = true;
+            sel.dispatchEvent(new Event('change', { bubbles: true }));
+            // Also update Select2's internal state so the tag appears.
+            if (window.jQuery && window.jQuery(sel).data('select2')) {
+              window.jQuery(sel).trigger('change');
+            }
+            return `selected: ${match.text} (value=${match.value})`;
+          }
+          return `Live Music not in select options — available: ${opts.map(o => o.text).join(', ')}`;
         });
-        // Wait for results, then log whatever appeared.
-        await page.waitForSelector('.select2-results__option', { visible: true, timeout: 8000 });
-        await new Promise(r => setTimeout(r, 600));
-        const found = await page.evaluate(() => {
-          const opts = Array.from(document.querySelectorAll('.select2-results__option'));
-          console.log('[njwines] Category options:', opts.map(o => o.textContent.trim()).join(' | '));
-          const match = opts.find(o => /live music/i.test(o.textContent));
-          if (match) { match.click(); return true; }
-          return opts.map(o => o.textContent.trim()).join(' | ');
-        });
-        if (found === true) {
-          console.log('[njwines] Step 3: Live Music category selected');
-        } else {
-          console.warn('[njwines] Step 3: Live Music not found — options were:', found);
-        }
+        console.log('[njwines] Step 3: Category result:', result);
       } catch (e) {
         console.warn('[njwines] Step 3: Could not select category:', e.message);
+      } finally {
+        // Close any open Select2 dropdown so it doesn't block form submission.
+        await page.keyboard.press('Escape');
       }
     }
 
