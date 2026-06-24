@@ -99,6 +99,27 @@ export async function distributeToNJWines(event, { cookies }) {
       el.dispatchEvent(new Event('change', { bubbles: true }));
     }, event.is_free, event.price || '');
 
+    // Select "Live Music" category when the event title contains "live music".
+    if (/live music/i.test(event.title)) {
+      console.log('[njwines] Step 3: Selecting Live Music category');
+      try {
+        const searchInput = await page.$('input.select2-search__field[placeholder="Search from existing categories"]');
+        if (!searchInput) throw new Error('category search input not found');
+        await searchInput.click();
+        await searchInput.type('Live Music');
+        await page.waitForSelector('.select2-dropdown .select2-results__option', { visible: true, timeout: 5000 });
+        await page.evaluate(() => {
+          const opts = Array.from(document.querySelectorAll('.select2-dropdown .select2-results__option'));
+          const match = opts.find(o => o.textContent.trim() === 'Live Music');
+          if (match) match.click();
+          else throw new Error('Live Music option not found in dropdown results');
+        });
+        console.log('[njwines] Step 3: Live Music category selected');
+      } catch (e) {
+        console.warn('[njwines] Step 3: Could not select category:', e.message);
+      }
+    }
+
     // Upload featured image — keep temp file alive until after form submission.
     if (event.image_url) {
       console.log('[njwines] Step 3: Uploading image');
