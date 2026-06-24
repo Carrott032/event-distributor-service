@@ -186,7 +186,8 @@ function launchOptions() {
 
 function stripHtml(html) {
   return html
-    .replace(/&lt;[^&]*?&gt;/g, ' ')  // remove encoded HTML tags e.g. &lt;div ...&gt;
+    .replace(/\[\/?\w[^\]]*\]/g, '')   // strip WordPress shortcodes e.g. [maxbutton ...]
+    .replace(/&lt;[^&]*?&gt;/g, ' ')   // remove encoded HTML tags e.g. &lt;div ...&gt;
     .replace(/<[^>]+>/g, ' ')           // remove real HTML tags
     .replace(/&amp;/g, '&')
     .replace(/&nbsp;/g, ' ')
