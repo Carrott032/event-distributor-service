@@ -30,10 +30,15 @@ export async function distributeToLocalWine(event, { username, password }) {
     await page.click('.ql-editor');
     await page.keyboard.type(stripHtml(event.description));
     console.log('[localwine] Step 3: Filling dates');
+    // Resolve end datetime — fall back to start + 3 hours if missing or invalid.
+    const startDt = new Date(event.start);
+    const rawEnd  = event.end ? new Date(event.end) : null;
+    const endDt   = (rawEnd && !isNaN(rawEnd.getTime())) ? rawEnd : new Date(startDt.getTime() + 3 * 60 * 60 * 1000);
+    console.log('[localwine] Step 3: start =', event.start, '| end =', event.end, '| using end =', endDt.toISOString());
     await page.type('input[name="start[]"]', formatDate(event.start));
-    await page.type('input[name="end[]"]', formatDate(event.end));
+    await page.type('input[name="end[]"]', formatDateFromObj(endDt));
     await page.type('input[name="start_time[]"]', formatTime(event.start));
-    await page.type('input[name="end_time[]"]', formatTime(event.end));
+    await page.type('input[name="end_time[]"]', formatTimeFromObj(endDt));
     console.log('[localwine] Step 3: Filling venue fields');
     if (event.venue) {
       await page.waitForSelector('#venue', { visible: true });
@@ -135,9 +140,10 @@ export async function distributeToLocalWine(event, { username, password }) {
     console.log('[localwine] Step 7: Confirmation page text:', pageText);
 
     // Look for the actual public listing URL on the confirmation page.
+    // Pattern: /view/event/slug/ID
     const listingUrl = await page.evaluate(() => {
       const links = Array.from(document.querySelectorAll('a[href]'));
-      const match = links.find(a => /\/(event|listing|events)\/\d+/.test(a.href));
+      const match = links.find(a => /\/view\/event\/[^/]+\/\d+/.test(a.href));
       return match ? match.href : null;
     });
     if (listingUrl) {
@@ -188,7 +194,15 @@ function formatDate(datetime) {
   return `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}/${d.getFullYear()}`;
 }
 
+function formatDateFromObj(d) {
+  return `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}/${d.getFullYear()}`;
+}
+
 function formatTime(datetime) {
   const d = new Date(datetime);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+function formatTimeFromObj(d) {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
