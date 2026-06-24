@@ -36,9 +36,18 @@ export async function distributeToLocalWine(event, { username, password }) {
     const endDt   = (rawEnd && !isNaN(rawEnd.getTime())) ? rawEnd : new Date(startDt.getTime() + 3 * 60 * 60 * 1000);
     console.log('[localwine] Step 3: start =', event.start, '| end =', event.end, '| using end =', endDt.toISOString());
     await page.type('input[name="start[]"]', formatDate(event.start));
-    await page.type('input[name="end[]"]', formatDateFromObj(endDt));
     await page.type('input[name="start_time[]"]', formatTime(event.start));
-    await page.type('input[name="end_time[]"]', formatTimeFromObj(endDt));
+    // End fields may have pre-filled default values — use direct assignment to replace, not append.
+    await page.$eval('[name="end[]"]', (el, val) => {
+      el.value = val;
+      el.dispatchEvent(new Event('input',  { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    }, formatDateFromObj(endDt));
+    await page.$eval('[name="end_time[]"]', (el, val) => {
+      el.value = val;
+      el.dispatchEvent(new Event('input',  { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    }, formatTimeFromObj(endDt));
     console.log('[localwine] Step 3: Filling venue fields');
     if (event.venue) {
       await page.waitForSelector('#venue', { visible: true });
