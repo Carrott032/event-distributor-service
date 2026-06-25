@@ -48,40 +48,32 @@ export async function distributeToLocalWine(event, { username, password }) {
       el.dispatchEvent(new Event('input',  { bubbles: true }));
       el.dispatchEvent(new Event('change', { bubbles: true }));
     }, formatTimeFromObj(endDt));
+    // Venue fields — fall back to Sharrott Winery defaults if the event has no venue data.
+    const venueName  = event.venue   || 'Sharrott Winery';
+    const venueAddr  = event.address || '370 South Egg Harbor Road';
+    const venueCity  = event.city    || 'Hammonton';
+    const venueState = event.state   || 'NJ';
+    const venueZip   = event.zip     || '08037';
+    const venuePhone = event.phone   || '609-567-9463';
     console.log('[localwine] Step 3: Filling venue fields');
-    if (event.venue) {
-      await page.waitForSelector('#venue', { visible: true });
-      await page.type('#venue', event.venue, { delay: 50 });
-      // Dismiss any autocomplete dropdown that may appear.
-      await page.keyboard.press('Escape');
-    }
-    console.log('[localwine] Step 3: Address value:', event.address);
-    if (event.address) {
-      await page.waitForSelector('#venue_address', { visible: true });
-      await page.$eval('#venue_address', (el, val) => {
-        el.value = val;
-        el.dispatchEvent(new Event('input', { bubbles: true }));
-        el.dispatchEvent(new Event('change', { bubbles: true }));
-      }, event.address);
-    } else {
-      console.log('[localwine] Step 3: WARNING — address is empty, form will fail validation');
-    }
-    if (event.city) {
-      await page.waitForSelector('#venue_city', { visible: true });
-      await page.type('#venue_city', event.city, { delay: 50 });
-    }
-    if (event.state) {
-      await page.waitForSelector('#venue_administrative', { visible: true });
-      await page.type('#venue_administrative', event.state, { delay: 50 });
-    }
-    if (event.zip) {
-      await page.waitForSelector('#venue_postal_code', { visible: true });
-      await page.type('#venue_postal_code', event.zip, { delay: 50 });
-    }
-    if (event.phone) {
-      await page.waitForSelector('#phone', { visible: true });
-      await page.type('#phone', event.phone, { delay: 50 });
-    }
+    await page.waitForSelector('#venue', { visible: true });
+    await page.type('#venue', venueName, { delay: 50 });
+    await page.keyboard.press('Escape');
+    console.log('[localwine] Step 3: Address value:', venueAddr);
+    await page.waitForSelector('#venue_address', { visible: true });
+    await page.$eval('#venue_address', (el, val) => {
+      el.value = val;
+      el.dispatchEvent(new Event('input',  { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    }, venueAddr);
+    await page.waitForSelector('#venue_city', { visible: true });
+    await page.type('#venue_city', venueCity, { delay: 50 });
+    await page.waitForSelector('#venue_administrative', { visible: true });
+    await page.type('#venue_administrative', venueState, { delay: 50 });
+    await page.waitForSelector('#venue_postal_code', { visible: true });
+    await page.type('#venue_postal_code', venueZip, { delay: 50 });
+    await page.waitForSelector('#phone', { visible: true });
+    await page.type('#phone', venuePhone, { delay: 50 });
     if (event.url) {
       await page.waitForSelector('#url', { visible: true });
       await page.type('#url', event.url, { delay: 50 });
@@ -117,6 +109,10 @@ export async function distributeToLocalWine(event, { username, password }) {
 
     // Step 5 — Exposure page: click "Basic Listing" (free) — the SELECT button without a price.
     console.log('[localwine] Step 5: Current URL after form submit:', page.url());
+    if (!page.url().includes('/submit/step-3/')) {
+      const errDetail = validationErrors.length ? validationErrors.join('; ') : 'form did not advance past step 2';
+      throw new Error(`Form validation failed: ${errDetail}`);
+    }
     console.log('[localwine] Step 5: Page title:', await page.title());
     await page.waitForSelector('#exposure-form button', { visible: true, timeout: 10000 });
     await Promise.all([
