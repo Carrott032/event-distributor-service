@@ -108,25 +108,15 @@ export async function distributeToNJWines(event, { cookies }) {
     if (/live music/i.test(event.title)) {
       console.log('[njwines] Step 3: Selecting Live Music category');
       try {
-        // Try setting the underlying <select> directly — avoids the AJAX search entirely.
+        // Inject the Live Music term ID (580) directly — bypasses the AJAX search.
         const result = await page.evaluate(() => {
-          const sel = document.querySelector('select[name="tax_input[tribe_events_cat][]"], #tribe_events_cat');
-          if (!sel) {
-            const names = Array.from(document.querySelectorAll('select')).map(s => s.name || s.id).join(', ');
-            return `select not found — available selects: ${names}`;
-          }
-          const opts = Array.from(sel.options);
-          const match = opts.find(o => /live music/i.test(o.text));
-          if (match) {
-            match.selected = true;
-            sel.dispatchEvent(new Event('change', { bubbles: true }));
-            // Also update Select2's internal state so the tag appears.
-            if (window.jQuery && window.jQuery(sel).data('select2')) {
-              window.jQuery(sel).trigger('change');
-            }
-            return `selected: ${match.text} (value=${match.value})`;
-          }
-          return `Live Music not in select options — available: ${opts.map(o => o.text).join(', ')}`;
+          const sel = document.querySelector('select[name="tax_input[tribe_events_cat][]"]');
+          if (!sel) return 'category select not found';
+          const opt = new Option('Live Music', '580', true, true);
+          sel.add(opt);
+          sel.dispatchEvent(new Event('change', { bubbles: true }));
+          if (window.jQuery) window.jQuery(sel).trigger('change');
+          return 'injected term 580';
         });
         console.log('[njwines] Step 3: Category result:', result);
       } catch (e) {
