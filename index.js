@@ -31,7 +31,7 @@ app.use((req, res, next) => {
  * Body: { events: Event[], destinations: string[] }
  * Each destination string: "visitnj" | "njwines" | "localwine"
  */
-const CONCURRENCY = 2; // Puppeteer sessions to run in parallel per destination.
+const CONCURRENCY = 1; // One event at a time — concurrent logins to the same account invalidate each other's sessions.
 
 app.post('/distribute', async (req, res) => {
   const { events, destinations } = req.body;
