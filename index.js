@@ -7,6 +7,8 @@ const PORT = process.env.PORT || 3000;
 
 const SHARED_SECRET  = process.env.SHARED_SECRET;
 const NJWINES_COOKIES   = JSON.parse(process.env.NJWINES_COOKIES || '[]');
+const NJWINES_USER      = process.env.NJWINES_USERNAME;
+const NJWINES_PASS      = process.env.NJWINES_PASSWORD;
 const LOCALWINE_USER = process.env.LOCALWINE_USERNAME;
 const LOCALWINE_PASS = process.env.LOCALWINE_PASSWORD;
 const WP_URL         = (process.env.WP_URL || '').replace(/\/$/, '');
@@ -112,7 +114,11 @@ async function dispatchOne(destination, event) {
   try {
     switch (destination) {
       case 'njwines': {
-        const url = await distributeToNJWines(event, { cookies: NJWINES_COOKIES });
+        const url = await distributeToNJWines(event, {
+          cookies:  NJWINES_COOKIES,
+          username: NJWINES_USER,
+          password: NJWINES_PASS,
+        });
         return { ...base, status: 'success', detail: url || '' };
       }
       case 'localwine': {

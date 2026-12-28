@@ -6,29 +6,39 @@ puppeteer.use(StealthPlugin());
 const LOGIN_URL  = 'https://www.newjerseywines.com/wp-login.php';
 const SUBMIT_URL = 'https://www.newjerseywines.com/events/community/add/';
 
-export async function distributeToNJWines(event, { cookies }) {
+export async function distributeToNJWines(event, { cookies, username, password }) {
   const browser = await puppeteer.launch(launchOptions());
   const page    = await browser.newPage();
   let imgTempPath = null;
 
   try {
-    // Step 1 — Inject session cookies (avoids Cloudflare-protected login form).
-    console.log('[njwines] Step 1: Injecting session cookies');
-    if (!cookies || cookies.length === 0) throw new Error('NJ Wines: no session cookies provided — set NJWINES_COOKIES in Railway');
-    await page.setCookie(...cookies);
+    // Step 1 — Inject session cookies if we have them (fastest path, skips the login form).
+    if (cookies && cookies.length > 0) {
+      console.log('[njwines] Step 1: Injecting session cookies');
+      await page.setCookie(...cookies);
+    } else {
+      console.log('[njwines] Step 1: No session cookies — will log in with username/password');
+    }
 
-    // Step 2 — Navigate to the event submission form.
+    // Step 2 — Navigate to the event submission form; log in via the form if prompted.
     await page.goto(SUBMIT_URL, { waitUntil: 'load' });
     console.log('[njwines] Step 2: URL after nav:', page.url());
     console.log('[njwines] Step 2: Page title:', await page.title());
+
+    if (!(await page.$('#post_title')) && (await page.$('#user_login'))) {
+      console.log('[njwines] Step 2: Login form shown (cookies missing/expired) — logging in');
+      await loginWithForm(page, username, password);
+      await page.goto(SUBMIT_URL, { waitUntil: 'load' });
+      console.log('[njwines] Step 2: URL after login:', page.url());
+    }
 
     // Step 3 — Fill the form.
     console.log('[njwines] Step 3: Filling title');
     try {
       await page.waitForSelector('#post_title', { visible: true, timeout: 10000 });
     } catch {
-      const bodyText = await page.evaluate(() => document.body?.innerText?.replace(/\s+/g, ' ').trim().substring(0, 400) ?? '');
-      throw new Error(`#post_title not found — cookies may be expired. Page says: ${bodyText}`);
+      const bodyText = await pageText(page);
+      throw new Error(`#post_title not found — login did not succeed. Page says: ${bodyText}`);
     }
     await page.type('#post_title', event.title);
     console.log('[njwines] Step 3: Filling description');
@@ -184,6 +194,41 @@ export async function distributeToNJWines(event, { cookies }) {
     await browser.close();
     if (imgTempPath) unlinkSync(imgTempPath);
   }
+}
+
+// Log in using the WordPress login form embedded on the community events pages.
+async function loginWithForm(page, username, password) {
+  if (!username || !password) {
+    throw new Error('NJ Wines: session cookies expired and NJWINES_USERNAME / NJWINES_PASSWORD are not set');
+  }
+
+  await page.waitForSelector('#user_login', { visible: true, timeout: 10000 });
+  await page.type('#user_login', username);
+  await page.type('#user_pass', password);
+
+  await Promise.all([
+    page.waitForNavigation({ waitUntil: 'load', timeout: 30000 }).catch(() => null),
+    page.click('#wp-submit'),
+  ]);
+  console.log('[njwines] Login: URL after submit:', page.url());
+
+  // Still seeing the login form (or a WP error box) means the login failed.
+  const loginError = await page.$eval('#login_error, .login-error', el => el.textContent.trim()).catch(() => null);
+  if (loginError) throw new Error(`NJ Wines login failed: ${loginError}`);
+
+  const title = await page.title();
+  if (/just a moment|attention required|cloudflare/i.test(title)) {
+    throw new Error('NJ Wines login blocked by a Cloudflare challenge — refresh NJWINES_COOKIES manually');
+  }
+
+  if (await page.$('#user_login')) {
+    throw new Error(`NJ Wines login failed — still on login form. Page says: ${await pageText(page)}`);
+  }
+  console.log('[njwines] Login: success');
+}
+
+async function pageText(page) {
+  return page.evaluate(() => document.body?.innerText?.replace(/\s+/g, ' ').trim().substring(0, 400) ?? '');
 }
 
 function launchOptions() {
