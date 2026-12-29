@@ -1,12 +1,27 @@
 import puppeteer from 'puppeteer-extra';
 import StealthPlugin from 'puppeteer-extra-plugin-stealth';
 import { writeFileSync, unlinkSync } from 'fs';
+import { fileURLToPath } from 'url';
 puppeteer.use(StealthPlugin());
 
 const LOGIN_URL  = 'https://www.newjerseywines.com/wp-login.php';
 const SUBMIT_URL = 'https://www.newjerseywines.com/events/community/add/';
+const DEFAULT_IMAGE_PATH = fileURLToPath(new URL('../assets/default-event.jpg', import.meta.url));
 
-export async function distributeToNJWines(event, { cookies, username, password }) {
+export async function distributeToNJWines(event, credentials) {
+  try {
+    return await submitEvent(event, credentials, false);
+  } catch (err) {
+    // The site rejected the image — retry once with the bundled default image.
+    if (/images must be|not an image/i.test(err.message)) {
+      console.warn('[njwines] Image rejected by NJ Wines — retrying with default image');
+      return await submitEvent(event, credentials, true);
+    }
+    throw err;
+  }
+}
+
+async function submitEvent(event, { cookies, username, password }, useDefaultImage) {
   const browser = await puppeteer.launch(launchOptions());
   const page    = await browser.newPage();
   let imgTempPath = null;
@@ -138,15 +153,24 @@ export async function distributeToNJWines(event, { cookies, username, password }
     }
 
     // Upload featured image — keep temp file alive until after form submission.
-    if (event.image_url) {
+    // NJ Wines only accepts png/jpg/gif; anything else falls back to the default image.
+    if (event.image_url || useDefaultImage) {
       console.log('[njwines] Step 3: Uploading image');
-      const imgResponse = await fetch(event.image_url);
-      const buffer = Buffer.from(await imgResponse.arrayBuffer());
-      const ext = (event.image_url.split('.').pop().split('?')[0] || 'jpg').toLowerCase();
-      imgTempPath = `/tmp/njwines-img-${Date.now()}.${ext}`;
-      writeFileSync(imgTempPath, buffer);
+      let uploadPath = DEFAULT_IMAGE_PATH;
+      if (!useDefaultImage) {
+        const img = await downloadImage(event.image_url);
+        if (img) {
+          imgTempPath = `/tmp/njwines-img-${Date.now()}.${img.ext}`;
+          writeFileSync(imgTempPath, img.buffer);
+          uploadPath = imgTempPath;
+        } else {
+          console.warn('[njwines] Step 3: Image is not png/jpg/gif — using default image');
+        }
+      } else {
+        console.log('[njwines] Step 3: Using default image (retry)');
+      }
       const fileInput = await page.$('#event_image');
-      if (fileInput) await fileInput.uploadFile(imgTempPath);
+      if (fileInput) await fileInput.uploadFile(uploadPath);
     }
 
     // Step 4 — Log form field values, then submit.
@@ -225,6 +249,23 @@ async function loginWithForm(page, username, password) {
     throw new Error(`NJ Wines login failed — still on login form. Page says: ${await pageText(page)}`);
   }
   console.log('[njwines] Login: success');
+}
+
+// Download an image and confirm by its file signature that it is png, jpg or gif.
+// Returns { buffer, ext } or null if it can't be fetched or is another format (e.g. webp).
+async function downloadImage(url) {
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    const buffer = Buffer.from(await res.arrayBuffer());
+    if (buffer.length < 4) return null;
+    if (buffer[0] === 0xFF && buffer[1] === 0xD8 && buffer[2] === 0xFF) return { buffer, ext: 'jpg' };
+    if (buffer.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4E, 0x47]))) return { buffer, ext: 'png' };
+    if (buffer.subarray(0, 3).toString('ascii') === 'GIF') return { buffer, ext: 'gif' };
+    return null;
+  } catch {
+    return null;
+  }
 }
 
 async function pageText(page) {
